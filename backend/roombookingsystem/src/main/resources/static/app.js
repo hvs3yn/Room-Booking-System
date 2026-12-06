@@ -1,0 +1,179 @@
+document.addEventListener("DOMContentLoaded", () => {
+    const message = document.getElementById("message");
+    const tabs = document.querySelectorAll("[data-section]");
+    const roomForm = document.getElementById("room-form");
+    const roomRows = document.getElementById("room-rows");
+    const bookingRoom = document.getElementById("booking-room");
+    const filterRoom = document.getElementById("filter-room");
+
+    let messageTimer;
+    let roomRequest = 0;
+
+    function showMessage(text, type) {
+        clearTimeout(messageTimer);
+        message.dataset.type = type;
+        message.textContent = text;
+        messageTimer = setTimeout(() => {
+            message.textContent = "";
+        }, 4000);
+    }
+
+    function showSection(id) {
+        for (const tab of tabs) {
+            const active = tab.dataset.section === id;
+            tab.setAttribute("aria-pressed", String(active));
+            document.getElementById(tab.dataset.section).hidden = !active;
+        }
+    }
+
+    function setMinimumDates() {
+        const today = new Date();
+        const month = String(today.getMonth() + 1).padStart(2, "0");
+        const day = String(today.getDate()).padStart(2, "0");
+        const date = `${today.getFullYear()}-${month}-${day}`;
+        for (const input of document.querySelectorAll('input[type="date"]')) {
+            input.min = date;
+        }
+    }
+
+    function renderEmptyRow(body, columns, text) {
+        const row = body.insertRow();
+        const cell = row.insertCell();
+        cell.colSpan = columns;
+        cell.className = "empty";
+        cell.textContent = text;
+    }
+
+    function renderRow(body, values) {
+        const row = body.insertRow();
+        for (const value of values) {
+            row.insertCell().textContent = value;
+        }
+        return row;
+    }
+
+    function rowAction(row, text, label, style, onClick) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = text;
+        button.setAttribute("aria-label", label);
+        button.className = style;
+        button.addEventListener("click", () => onClick(button));
+        row.insertCell().append(button);
+    }
+
+    function fillRoomSelects(rooms) {
+        for (const select of [bookingRoom, filterRoom]) {
+            const selected = select.value;
+            select.options.length = 1;
+            for (const room of rooms) {
+                const text = select === bookingRoom ? `${room.name} (${room.capacity})` : room.name;
+                select.add(new Option(text, room.id));
+            }
+            select.value = selected;
+            if (select.selectedIndex < 0) {
+                select.selectedIndex = 0;
+            }
+        }
+    }
+
+    async function renderRooms() {
+        const request = ++roomRequest;
+        try {
+            const rooms = await Api.getRooms();
+            if (request !== roomRequest) return;
+
+            roomRows.replaceChildren();
+            fillRoomSelects(rooms);
+            if (!rooms.length) renderEmptyRow(roomRows, 3, "No rooms yet.");
+            for (const room of rooms) {
+                const row = renderRow(roomRows, [room.name, room.capacity]);
+                rowAction(row, "Delete", `Delete ${room.name}`, "danger", (button) => removeRoom(room, button));
+            }
+        } catch (error) {
+            if (request !== roomRequest) return;
+            roomRows.replaceChildren();
+            renderEmptyRow(roomRows, 3, "Could not load rooms.");
+            throw error;
+        }
+    }
+
+    async function runAction(button, action) {
+        if (button.disabled) return;
+        button.disabled = true;
+        try {
+            await action();
+        } catch (error) {
+            showMessage(error.message, "error");
+        } finally {
+            button.disabled = false;
+        }
+    }
+
+    function validateForm(form) {
+        for (const field of form.querySelectorAll("input, select")) {
+            let error;
+            if (field.name === "capacity" && !field.validity.valid) {
+                error = "Capacity must be a whole number between 1 and 500.";
+            } else if (field.name === "minCapacity" && !field.validity.valid) {
+                error = "Minimum capacity must be a positive whole number.";
+            } else if (field.validity.valueMissing || field.validity.badInput) {
+                const messages = {
+                    name: "Room name must not be empty.",
+                    bookedBy: "Booked by must not be empty.",
+                    roomId: "Choose a room.",
+                    date: "Date must be a valid date in YYYY-MM-DD format.",
+                    startTime: "Time must be in HH:mm format (24-hour).",
+                    endTime: "Time must be in HH:mm format (24-hour)."
+                };
+                error = messages[field.name];
+            }
+
+            if (error) {
+                showMessage(error, "error");
+                field.focus();
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    function onSubmit(form, action) {
+        // The server validates date/time rules, including times between picker steps.
+        form.noValidate = true;
+        const button = form.querySelector('button[type="submit"]');
+        form.addEventListener("submit", (event) => {
+            event.preventDefault();
+            if (!button.disabled && validateForm(form)) {
+                const values = Object.fromEntries(new FormData(form));
+                runAction(button, () => action(values));
+            }
+        });
+    }
+
+    async function addRoom(values) {
+        const room = await Api.createRoom(values.name, Number(values.capacity));
+        roomForm.reset();
+        showMessage(`Room "${room.name}" added.`, "success");
+        await renderRooms();
+    }
+
+    async function removeRoom(room, button) {
+        if (!confirm(`Delete room ${room.name}?`)) return;
+        await runAction(button, async () => {
+            await Api.deleteRoom(room.id);
+            showMessage(`Room "${room.name}" deleted.`, "success");
+            await renderRooms();
+        });
+    }
+
+    for (const tab of tabs) {
+        tab.addEventListener("click", () => showSection(tab.dataset.section));
+    }
+
+    onSubmit(roomForm, addRoom);
+
+    setMinimumDates();
+    renderRooms().catch((error) => showMessage(error.message, "error"));
+});
