@@ -4,15 +4,20 @@ document.addEventListener("DOMContentLoaded", () => {
     const roomForm = document.getElementById("room-form");
     const bookingForm = document.getElementById("booking-form");
     const freeForm = document.getElementById("free-form");
+    const filterForm = document.getElementById("filter-form");
+    const clearFilter = document.getElementById("clear-filter");
     const roomRows = document.getElementById("room-rows");
     const freeRows = document.getElementById("free-rows");
+    const bookingRows = document.getElementById("booking-rows");
     const freeSlotLabel = document.getElementById("free-slot");
     const bookingRoom = document.getElementById("booking-room");
     const filterRoom = document.getElementById("filter-room");
 
     let messageTimer;
     let roomRequest = 0;
+    let bookingRequest = 0;
     let freeRequest = 0;
+    let activeFilters = {};
     let lastSearch;
 
     function showMessage(text, type) {
@@ -100,6 +105,32 @@ document.addEventListener("DOMContentLoaded", () => {
             if (request !== roomRequest) return;
             roomRows.replaceChildren();
             renderEmptyRow(roomRows, 3, "Could not load rooms.");
+            throw error;
+        }
+    }
+
+    async function renderBookings(filters = activeFilters) {
+        const request = ++bookingRequest;
+        activeFilters = filters;
+        try {
+            const bookings = await Api.getBookings(filters.roomId, filters.date);
+            if (request !== bookingRequest) return false;
+
+            bookingRows.replaceChildren();
+            if (!bookings.length) renderEmptyRow(bookingRows, 6, "No bookings found.");
+            for (const booking of bookings) {
+                const row = renderRow(bookingRows, [
+                    booking.date, `${booking.startTime}–${booking.endTime}`, booking.roomName,
+                    booking.bookedBy, booking.purpose || "—"
+                ]);
+                rowAction(row, "Cancel", `Cancel booking for ${booking.roomName} on ${booking.date} at ${booking.startTime}`,
+                    "danger", (button) => cancelBooking(booking, button));
+            }
+            return true;
+        } catch (error) {
+            if (request !== bookingRequest) return false;
+            bookingRows.replaceChildren();
+            renderEmptyRow(bookingRows, 6, "Could not load bookings.");
             throw error;
         }
     }
@@ -220,6 +251,9 @@ document.addEventListener("DOMContentLoaded", () => {
             await Api.deleteRoom(room.id);
             showMessage(`Room "${room.name}" deleted.`, "success");
             await renderRooms();
+            if (String(room.id) === activeFilters.roomId) {
+                await renderBookings({});
+            }
             await refreshFreeRooms();
         });
     }
@@ -228,7 +262,16 @@ document.addEventListener("DOMContentLoaded", () => {
         await Api.createBooking({ ...values, roomId: Number(values.roomId) });
         bookingForm.reset();
         showMessage("Booking created.", "success");
-        await refreshFreeRooms();
+        await Promise.all([renderBookings(), refreshFreeRooms()]);
+    }
+
+    async function cancelBooking(booking, button) {
+        if (!confirm(`Cancel booking for ${booking.roomName} on ${booking.date} at ${booking.startTime}?`)) return;
+        await runAction(button, async () => {
+            await Api.cancelBooking(booking.id);
+            showMessage("Booking cancelled.", "success");
+            await Promise.all([renderBookings(), refreshFreeRooms()]);
+        });
     }
 
     for (const tab of tabs) {
@@ -240,7 +283,14 @@ document.addEventListener("DOMContentLoaded", () => {
     onSubmit(freeForm, async (values) => {
         if (await searchFreeRooms(values)) showMessage("Search complete.", "success");
     });
+    onSubmit(filterForm, async (values) => {
+        if (await renderBookings(values)) showMessage("Filters applied.", "success");
+    });
+    clearFilter.addEventListener("click", () => runAction(clearFilter, async () => {
+        filterForm.reset();
+        if (await renderBookings({})) showMessage("Filters cleared.", "success");
+    }));
 
     setMinimumDates();
-    renderRooms().catch((error) => showMessage(error.message, "error"));
+    Promise.all([renderRooms(), renderBookings()]).catch((error) => showMessage(error.message, "error"));
 });
