@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <title>Room Booking System</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="icon" href="data:,">
+</head>
+<body>
+    <header class="site-header">
+        <div class="container">
+            <h1>Room Booking System</h1>
+            <nav class="navigation" aria-label="Booking sections">
+                <button type="button" data-section="rooms" aria-controls="rooms" aria-pressed="true">Rooms</button>
+                <button type="button" data-section="book-room" aria-controls="book-room" aria-pressed="false">Book a Room</button>
+                <button type="button" data-section="free-rooms" aria-controls="free-rooms" aria-pressed="false">Free Rooms</button>
+                <button type="button" data-section="bookings" aria-controls="bookings" aria-pressed="false">Bookings</button>
+            </nav>
+        </div>
+    </header>
+
+    <main class="container">
+        <div id="message" role="status" aria-atomic="true"></div>
+
+        <section id="rooms" aria-labelledby="rooms-heading">
+            <h2 id="rooms-heading">Rooms</h2>
+            <form id="room-form" class="card form-grid">
+                <div class="field span-2">
+                    <label for="room-name">Name</label>
+                    <input id="room-name" name="name" type="text" required>
+                </div>
+                <div class="field">
+                    <label for="room-capacity">Capacity</label>
+                    <input id="room-capacity" name="capacity" type="number" min="1" max="500" step="1" required>
+                </div>
+                <div class="actions">
+                    <button type="submit">Add room</button>
+                </div>
+            </form>
+            <div class="card results">
+                <div class="results-heading"><h3>Room directory</h3></div>
+                <div class="table-scroll" role="region" aria-label="Room directory" tabindex="0">
+                    <table>
+                        <thead><tr><th scope="col">Name</th><th scope="col">Capacity</th><th scope="col">Actions</th></tr></thead>
+                        <tbody id="room-rows"><tr><td colspan="3" class="empty">Loading rooms…</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <section id="book-room" aria-labelledby="book-heading" hidden>
+            <h2 id="book-heading">Book a Room</h2>
+            <form id="booking-form" class="card form-grid">
+                <div class="field span-2">
+                    <label for="booking-room">Room</label>
+                    <select id="booking-room" name="roomId" required><option value="">Choose a room</option></select>
+                </div>
+                <div class="field span-2">
+                    <label for="booking-name">Your name</label>
+                    <input id="booking-name" name="bookedBy" type="text" autocomplete="name" required>
+                </div>
+                <div class="field span-4">
+                    <label for="booking-purpose">Purpose <span>(optional)</span></label>
+                    <input id="booking-purpose" name="purpose" type="text">
+                </div>
+                <div class="field span-2">
+                    <label for="booking-date">Date</label>
+                    <input id="booking-date" name="date" type="date" required>
+                </div>
+                <div class="field">
+                    <label for="booking-start">Start time</label>
+                    <input id="booking-start" name="startTime" type="time" step="1800" required>
+                </div>
+                <div class="field">
+                    <label for="booking-end">End time</label>
+                    <input id="booking-end" name="endTime" type="time" step="1800" required>
+                </div>
+                <div class="actions span-4">
+                    <button type="submit">Book</button>
+                </div>
+            </form>
+        </section>
+
+        <section id="free-rooms" aria-labelledby="free-heading" hidden>
+            <h2 id="free-heading">Free Rooms</h2>
+            <form id="free-form" class="card form-grid">
+                <div class="field span-2">
+                    <label for="free-date">Date</label>
+                    <input id="free-date" name="date" type="date" required>
+                </div>
+                <div class="field">
+                    <label for="free-start">Start time</label>
+                    <input id="free-start" name="startTime" type="time" step="1800" required>
+                </div>
+                <div class="field">
+                    <label for="free-end">End time</label>
+                    <input id="free-end" name="endTime" type="time" step="1800" required>
+                </div>
+                <div class="field span-2">
+                    <label for="free-capacity">Minimum capacity <span>(optional)</span></label>
+                    <input id="free-capacity" name="minCapacity" type="number" min="1" step="1">
+                </div>
+                <div class="actions span-2">
+                    <button type="submit">Search</button>
+                </div>
+            </form>
+            <div class="card results">
+                <div class="results-heading">
+                    <h3>Available rooms</h3>
+                    <p id="free-slot" hidden></p>
+                </div>
+                <div class="table-scroll" role="region" aria-label="Available rooms" tabindex="0">
+                    <table>
+                        <thead><tr><th scope="col">Name</th><th scope="col">Capacity</th><th scope="col">Actions</th></tr></thead>
+                        <tbody id="free-rows"><tr><td colspan="3" class="empty">Choose a date and time to search.</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <section id="bookings" aria-labelledby="bookings-heading" hidden>
+            <h2 id="bookings-heading">Bookings</h2>
+            <form id="filter-form" class="card form-grid">
+                <div class="field">
+                    <label for="filter-room">Room</label>
+                    <select id="filter-room" name="roomId"><option value="">All rooms</option></select>
+                </div>
+                <div class="field">
+                    <label for="filter-date">Date</label>
+                    <input id="filter-date" name="date" type="date">
+                </div>
+                <div class="actions span-2">
+                    <button type="submit">Filter</button>
+                    <button type="button" class="secondary" id="clear-filter">Clear</button>
+                </div>
+            </form>
+            <div class="card results">
+                <div class="results-heading"><h3>Reservations</h3></div>
+                <div class="table-scroll" role="region" aria-label="Reservations" tabindex="0">
+                    <table class="booking-table">
+                        <thead><tr><th scope="col">Date</th><th scope="col">Time</th><th scope="col">Room</th><th scope="col">Booked by</th><th scope="col">Purpose</th><th scope="col">Actions</th></tr></thead>
+                        <tbody id="booking-rows"><tr><td colspan="6" class="empty">Loading bookings…</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script src="api.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
