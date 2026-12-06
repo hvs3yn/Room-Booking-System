@@ -2,12 +2,18 @@ document.addEventListener("DOMContentLoaded", () => {
     const message = document.getElementById("message");
     const tabs = document.querySelectorAll("[data-section]");
     const roomForm = document.getElementById("room-form");
+    const bookingForm = document.getElementById("booking-form");
+    const freeForm = document.getElementById("free-form");
     const roomRows = document.getElementById("room-rows");
+    const freeRows = document.getElementById("free-rows");
+    const freeSlotLabel = document.getElementById("free-slot");
     const bookingRoom = document.getElementById("booking-room");
     const filterRoom = document.getElementById("filter-room");
 
     let messageTimer;
     let roomRequest = 0;
+    let freeRequest = 0;
+    let lastSearch;
 
     function showMessage(text, type) {
         clearTimeout(messageTimer);
@@ -98,6 +104,55 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
+    function prefillBooking(room, slot) {
+        if (!Array.from(bookingRoom.options).some((option) => option.value === String(room.id))) {
+            bookingRoom.add(new Option(`${room.name} (${room.capacity})`, room.id));
+        }
+        bookingRoom.value = String(room.id);
+        bookingForm.elements.date.value = slot.date;
+        bookingForm.elements.startTime.value = slot.startTime;
+        bookingForm.elements.endTime.value = slot.endTime;
+        showSection("book-room");
+        bookingForm.elements.bookedBy.focus();
+    }
+
+    function renderFreeRooms(rooms) {
+        freeRows.replaceChildren();
+        if (!rooms.length) renderEmptyRow(freeRows, 3, "No free rooms for this time.");
+        for (const room of rooms) {
+            const row = renderRow(freeRows, [room.name, room.capacity]);
+            const slot = lastSearch;
+            rowAction(row, "Book", `Book ${room.name}`, "secondary", () => prefillBooking(room, slot));
+        }
+    }
+
+    async function searchFreeRooms(slot) {
+        const request = ++freeRequest;
+        lastSearch = slot;
+        try {
+            const rooms = await Api.findFreeRooms(slot.date, slot.startTime, slot.endTime, slot.minCapacity);
+            if (request !== freeRequest) return false;
+
+            freeSlotLabel.textContent = `${slot.date} · ${slot.startTime}–${slot.endTime}`;
+            freeSlotLabel.hidden = false;
+            renderFreeRooms(rooms);
+            return true;
+        } catch (error) {
+            if (request !== freeRequest) return false;
+            lastSearch = undefined;
+            freeSlotLabel.hidden = true;
+            freeRows.replaceChildren();
+            renderEmptyRow(freeRows, 3, "Could not load availability.");
+            throw error;
+        }
+    }
+
+    async function refreshFreeRooms() {
+        if (lastSearch) {
+            await searchFreeRooms(lastSearch);
+        }
+    }
+
     async function runAction(button, action) {
         if (button.disabled) return;
         button.disabled = true;
@@ -156,7 +211,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const room = await Api.createRoom(values.name, Number(values.capacity));
         roomForm.reset();
         showMessage(`Room "${room.name}" added.`, "success");
-        await renderRooms();
+        await Promise.all([renderRooms(), refreshFreeRooms()]);
     }
 
     async function removeRoom(room, button) {
@@ -165,7 +220,15 @@ document.addEventListener("DOMContentLoaded", () => {
             await Api.deleteRoom(room.id);
             showMessage(`Room "${room.name}" deleted.`, "success");
             await renderRooms();
+            await refreshFreeRooms();
         });
+    }
+
+    async function bookRoom(values) {
+        await Api.createBooking({ ...values, roomId: Number(values.roomId) });
+        bookingForm.reset();
+        showMessage("Booking created.", "success");
+        await refreshFreeRooms();
     }
 
     for (const tab of tabs) {
@@ -173,6 +236,10 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     onSubmit(roomForm, addRoom);
+    onSubmit(bookingForm, bookRoom);
+    onSubmit(freeForm, async (values) => {
+        if (await searchFreeRooms(values)) showMessage("Search complete.", "success");
+    });
 
     setMinimumDates();
     renderRooms().catch((error) => showMessage(error.message, "error"));
