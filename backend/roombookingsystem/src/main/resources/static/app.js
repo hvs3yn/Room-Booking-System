@@ -37,6 +37,21 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
+    function enableKeyboardTableScrolling() {
+        for (const region of document.querySelectorAll(".table-scroll")) {
+            const observer = new ResizeObserver(() => {
+                // Add a tab stop only when the region can scroll horizontally.
+                if (region.scrollWidth > region.clientWidth) {
+                    region.tabIndex = 0;
+                } else {
+                    region.removeAttribute("tabindex");
+                }
+            });
+            observer.observe(region);
+            observer.observe(region.querySelector("table"));
+        }
+    }
+
     function setMinimumDates() {
         const today = new Date();
         const month = String(today.getMonth() + 1).padStart(2, "0");
@@ -233,7 +248,7 @@ document.addEventListener("DOMContentLoaded", () => {
             event.preventDefault();
             if (!button.disabled && validateForm(form)) {
                 const values = Object.fromEntries(new FormData(form));
-                runAction(button, () => action(values));
+                void runAction(button, () => action(values));
             }
         });
     }
@@ -291,6 +306,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (await renderBookings({})) showMessage("Filters cleared.", "success");
     }));
 
+    enableKeyboardTableScrolling();
     setMinimumDates();
     Promise.all([renderRooms(), renderBookings()]).catch((error) => showMessage(error.message, "error"));
 });
