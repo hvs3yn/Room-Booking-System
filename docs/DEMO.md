@@ -22,3 +22,11 @@
 | 4:35–5:00 | Onur | Open the GitHub branch and PR views. Each speaker names their own contribution. |
 
 If the test run takes longer, show the result from the rehearsal while the current run continues. After the presentation, cancel the remaining demo booking and delete **Lab 2** if the demo database should be reset.
+
+## Rehearsal evidence
+
+- UI: [Rooms](screenshots/rooms.png), [Book a Room](screenshots/book.png), [Free Rooms](screenshots/free-rooms.png) and [Bookings](screenshots/bookings.png).
+- API: [Overlap rejection in the frontend](screenshots/conflict-error.png) and [Swagger UI](screenshots/swagger.png).
+- [Requirements PDF](REQUIREMENTS.pdf) for the presentation handout.
+
+The screenshots use demo data from the integrated Spring Boot app backed by a local PostgreSQL database. For the presentation, run the same sequence against the team's isolated Neon demo branch.
