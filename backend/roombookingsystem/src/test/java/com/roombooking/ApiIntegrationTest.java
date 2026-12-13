@@ -20,12 +20,20 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
 import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
+/**
+ * These tests commit real rows. The H2 test database outlives each Spring context
+ * (DB_CLOSE_DELAY=-1), so both tables are emptied after every test to keep the
+ * repository tests that run later isolated.
+ */
 @SpringBootTest
 @AutoConfigureMockMvc
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
+@Sql(statements = {"DELETE FROM bookings", "DELETE FROM rooms"},
+        executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
 class ApiIntegrationTest {
 
     @TestConfiguration
